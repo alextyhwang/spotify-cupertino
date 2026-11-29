@@ -51,13 +51,27 @@
   // The window's corner radius (16 pt, measured) in CSS px, so inner corners near the window's
   // corners can be concentric: inner radius = window radius - inset.
   const WINDOW_RADIUS_PT = 16;
+  let layoutFrame = 0;
+  let resizeEnd = 0;
   const syncTitlebar = () => {
     const zoom = outerWidth / innerWidth || 1;
     root.style.setProperty("--gs-titlebar", `${(TITLEBAR_PT / zoom).toFixed(2)}px`);
     root.style.setProperty("--gs-window-r", `${(WINDOW_RADIUS_PT / zoom).toFixed(2)}px`);
   };
+  const scheduleLayout = () => {
+    root.classList.add("gs-resizing");
+    clearTimeout(resizeEnd);
+    resizeEnd = setTimeout(() => root.classList.remove("gs-resizing"), 140);
+    if (layoutFrame) return;
+    layoutFrame = requestAnimationFrame(() => {
+      layoutFrame = 0;
+      syncTitlebar();
+      placeNative();
+      measure();
+    });
+  };
   syncTitlebar();
-  window.addEventListener("resize", syncTitlebar);
+  window.addEventListener("resize", scheduleLayout, { passive: true });
 
   // ── Backdrop ─────────────────────────────────────────────────────────────
   const imageUrl = (uri, size = 300) => {
@@ -155,8 +169,7 @@
     if (search) { set("--gs-search-top", search.top); set("--gs-search-left", search.left); set("--gs-search-width", search.width); }
     if (account) { set("--gs-account-top", account.top); set("--gs-account-left", account.left); }
   };
-  new ResizeObserver(placeNative).observe(navBar);
-  window.addEventListener("resize", placeNative);
+  new ResizeObserver(scheduleLayout).observe(navBar);
 
   // ── Player style: bar (default) · float · side ───────────────────────────
   const STYLES = [["bar", "Bar"], ["float", "Floating"], ["side", "In sidebar"]];
@@ -167,7 +180,7 @@
     style = STYLES.some(([id]) => id === s) ? s : "bar";
     for (const [id] of STYLES) root.classList.toggle(`gs-player-${id}`, id === style);
     try { localStorage.setItem(KEY, style); } catch {}
-    requestAnimationFrame(() => { placeNative(); measure(); });
+    scheduleLayout();
   };
   // Floating player spans the content area; the sidebar card reserves its own height.
   const mainView = document.querySelector(".Root__main-view");
@@ -177,8 +190,8 @@
     if (mainView) { const r = mainView.getBoundingClientRect(); set("--gs-main-left", r.left); set("--gs-main-width", r.width); }
     if (playerBar && style === "side") set("--gs-player-h", playerBar.getBoundingClientRect().height + 12);
   };
-  if (mainView) new ResizeObserver(measure).observe(mainView);
-  if (playerBar) new ResizeObserver(measure).observe(playerBar);
+  if (mainView) new ResizeObserver(scheduleLayout).observe(mainView);
+  if (playerBar) new ResizeObserver(scheduleLayout).observe(playerBar);
   applyStyle(style);
   window.SpotifyCupertino = window.GlassifySidebar = { setPlayerStyle: applyStyle, get playerStyle() { return style; } };
   const registerMenu = (tries = 0) => {
@@ -281,7 +294,7 @@
     setTimeout(() => { homeWatch?.disconnect(); homeWatch = null; }, 3000);
   };
   H.listen(() => { ensureHomeSoon(); setTimeout(() => { syncActive(); shortPlaceholder(); }, 60); });
-  new MutationObserver(() => { buildSidebar(); placeNative(); }).observe(navBar, { childList: true });
+  new MutationObserver(() => { buildSidebar(); scheduleLayout(); }).observe(navBar, { childList: true });
 
   buildSidebar();
   placeNative();

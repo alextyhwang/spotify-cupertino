@@ -79,6 +79,9 @@ body { min-width: 0 !important; min-height: 0 !important; }
   contain: strict;
   pointer-events: none;
 }
+/* Window resizing is a continuous layout operation. Skip the large filtered backdrop while
+   the frame is changing, then restore it 140 ms after the last resize event. */
+html.gs-resizing .Root__top-container::before { display: none !important; }
 
 /* ── Layout: flush surfaces, hairline dividers ────────────────────────────── */
 .Root__nav-bar,
