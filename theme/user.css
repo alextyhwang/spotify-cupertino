@@ -192,27 +192,27 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   visibility: visible;
   position: fixed !important;
   top: var(--gs-search-top, 51px) !important;
-  left: calc(var(--gs-search-left, 12px) - 10px);
-  width: calc(var(--gs-search-width, 208px) + 20px);
-  height: 36px !important;
+  left: calc(var(--gs-search-left, 12px) - 6px);
+  width: calc(var(--gs-search-width, 208px) + 12px);
+  height: 30px !important;
   padding: 0 !important;
   display: flex !important;
   align-items: center;
 }
 .main-globalNav-searchInputSection > form { flex: 1; }
 .Root__globalNav form[role="search"],
-.Root__globalNav form[role="search"] > div { height: 36px !important; background: transparent !important; background-image: none !important; }
+.Root__globalNav form[role="search"] > div { height: 30px !important; background: transparent !important; background-image: none !important; }
 .Root__globalNav form[role="search"] > [class*="form-input-icon__icon"] {
-  height: 36px !important; width: 36px !important; top: 0 !important; transform: none !important;
+  height: 30px !important; width: 30px !important; top: 0 !important; transform: none !important;
   align-items: center !important; justify-content: center !important; color: var(--g-sub) !important;
 }
 .Root__globalNav form[role="search"] > [class*="form-input-icon__icon"] svg { transform: scale(0.75); }
 .Root__globalNav form[role="search"] > [class*="form-input-icon__icon--trailing"],
 .Root__globalNav form[role="search"] kbd { display: none !important; }
 .Root__globalNav input.main-topBar-searchBar {
-  height: 36px !important; block-size: 36px !important; min-block-size: 0 !important;
-  padding-block: 0 !important; padding-inline: 36px 12px !important;
-  border-radius: 18px !important; font-size: 15px !important; font-weight: 600 !important;
+  height: 30px !important; block-size: 30px !important; min-block-size: 0 !important;
+  padding-block: 0 !important; padding-inline: 30px 10px !important;
+  border-radius: 15px !important; font-size: 13px !important; font-weight: 600 !important;
   background: rgb(59, 60, 62) !important; border: 1px solid rgba(0, 0, 0, 0.5) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 .Root__globalNav input.main-topBar-searchBar::placeholder { color: var(--g-sub); }
