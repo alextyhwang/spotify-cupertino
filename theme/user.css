@@ -192,8 +192,8 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   visibility: visible;
   position: fixed !important;
   top: var(--gs-search-top, 51px) !important;
-  left: calc(var(--gs-search-left, 12px) + 4px);
-  width: calc(var(--gs-search-width, 208px) - 8px);
+  left: var(--gs-search-left, 12px);
+  width: var(--gs-search-width, 208px);
   height: 30px !important;
   padding: 0 !important;
   display: flex !important;
