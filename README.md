@@ -46,6 +46,7 @@ Add options after `bash -s --`, for example `... | bash -s -- --with-spicy-lyric
 |---|---|
 | `--yes` | Don't ask questions. |
 | `--with-spicy-lyrics` | Adds [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) (word-by-word lyrics), downloaded from its own repo. |
+| `--with-karaoke` | Adds the Karaoke panel for the desktop helper. |
 | `--with-marketplace` | Adds the [Spicetify Marketplace](https://github.com/spicetify/marketplace) for more themes and extensions. |
 | `--with-adblock` | Adds [adblock.js](https://github.com/rxri/spicetify-extensions/tree/main/adblock), downloaded from its own repo. Blocking ads is against Spotify's terms of service, so use it at your own risk. |
 | `--block-updates` | Stops Spotify from updating itself. |
@@ -54,6 +55,31 @@ Add options after `bash -s --`, for example `... | bash -s -- --with-spicy-lyric
 | `--uninstall` | Removes Spotify Cupertino and restores Spotify's own look, or your previous Spicetify theme. |
 
 Run without `--yes` in a terminal and it will ask about the extras.
+
+## Karaoke development preview
+
+The optional Karaoke extension opens a desktop karaoke room from Spotify. Keep Spicy Lyrics enabled for Spotify's lyrics view. Choose a prepared backing track in the separate karaoke helper, then use the host's join links to connect up to two phones as microphones. An optional `.lrc` file provides timed lyrics on an HDMI-connected TV.
+
+From the Cupertino checkout, run `bash install.sh --yes --with-karaoke`. To add the extension by hand with Spicetify, run these commands from the same checkout.
+
+```sh
+mkdir -p "$HOME/.config/spicetify/Extensions"
+cp extensions/spicetify-karaoke.mjs "$HOME/.config/spicetify/Extensions/"
+spicetify config extensions spicetify-karaoke.mjs
+spicetify apply
+```
+
+From your separate karaoke checkout, run the following with Node 22 or newer. Open **Karaoke** in Spotify, paste the printed token into **Bridge token**, then choose **Connect**. Select **Use as song reference** to send the current track to the dashboard.
+
+```sh
+npm ci
+node integrations/helper-launcher/launch.mjs token
+node integrations/helper-launcher/launch.mjs
+```
+
+For the optional macOS URL handler, run `sh integrations/helper-launcher/install-mac.sh` from the karaoke checkout. Then **Launch helper** in Spotify can open the room. See `integrations/helper-launcher/README.md` in that checkout for lifecycle and configuration, and `docs/experiment-setup.md` for trusted HTTPS before joining with real iPhone microphones.
+
+The host defaults to port `4317` and the bridge to loopback port `4318`. The terminal launcher accepts `PORT`, `KARAOKE_BRIDGE_PORT`, `KARAOKE_BRIDGE_ORIGIN`, `KARAOKE_BRIDGE_TOKEN`, and the paired `TLS_CERT_FILE`/`TLS_KEY_FILE` environment variables. Keep the bridge token on the desktop and send singers only the phone links. Pause Spotify and use your prepared backing track for the performance.
 
 ## Updates
 
