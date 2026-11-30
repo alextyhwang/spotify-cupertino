@@ -57,6 +57,7 @@ test('sends only an explicit bearer credential to the bridge without redirects',
     assert.equal(options.method, 'POST');
     assert.equal(options.redirect, 'error');
     assert.equal(options.credentials, 'omit');
+    assert.equal(options.targetAddressSpace, 'loopback');
     assert.equal(options.headers.Authorization, `Bearer ${token}`);
     assert.equal(options.headers['Content-Type'], 'application/json');
     assert.deepEqual(JSON.parse(options.body), payload);

@@ -58,7 +58,7 @@ Run without `--yes` in a terminal and it will ask about the extras.
 
 ## Karaoke development preview
 
-The optional Karaoke extension opens a desktop karaoke room from Spotify. Keep Spicy Lyrics enabled for Spotify's lyrics view. Choose a prepared backing track in the separate karaoke helper, then use the host's join links to connect up to two phones as microphones. An optional `.lrc` file provides timed lyrics on an HDMI-connected TV.
+The optional Karaoke extension opens a desktop karaoke room from the Spotify toolbar or the controls in Spicy Lyrics. Choose a prepared backing track in the separate karaoke helper, then use the host's join links to connect up to two phones as microphones. An optional `.lrc` file provides timed lyrics on an HDMI-connected TV.
 
 From the Cupertino checkout, run `bash install.sh --yes --with-karaoke`. To add the extension by hand with Spicetify, run these commands from the same checkout.
 
@@ -79,7 +79,9 @@ node integrations/helper-launcher/launch.mjs
 
 For the optional macOS URL handler, run `sh integrations/helper-launcher/install-mac.sh` from the karaoke checkout. Then **Launch helper** in Spotify can open the room. See `integrations/helper-launcher/README.md` in that checkout for lifecycle and configuration, and `docs/experiment-setup.md` for trusted HTTPS before joining with real iPhone microphones.
 
-The host defaults to port `4317` and the bridge to loopback port `4318`. The terminal launcher accepts `PORT`, `KARAOKE_BRIDGE_PORT`, `KARAOKE_BRIDGE_ORIGIN`, `KARAOKE_BRIDGE_TOKEN`, and the paired `TLS_CERT_FILE`/`TLS_KEY_FILE` environment variables. Keep the bridge token on the desktop and send singers only the phone links. Pause Spotify and use your prepared backing track for the performance.
+Allow local network access if prompted when connecting. If the desktop client blocks the bridge, use **Copy Spotify track link** in the extension and **Paste a Spotify track link** in the karaoke dashboard.
+
+The host defaults to port `4317` and the bridge to loopback port `4318`. The terminal launcher accepts `PORT`, `KARAOKE_BRIDGE_PORT`, `KARAOKE_BRIDGE_ORIGIN`, `KARAOKE_BRIDGE_TOKEN`, and the paired `TLS_CERT_FILE`/`TLS_KEY_FILE` environment variables. Pair again when Spotify restarts. Keep the bridge token on the desktop and send singers only the phone links. Pause Spotify and use your prepared backing track for the performance.
 
 ## Updates
 

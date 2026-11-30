@@ -16,6 +16,14 @@ function milliseconds(value) {
   return Number.isSafeInteger(time) && time > 0 ? time : 0;
 }
 
+function playerValue(player, method, fallback) {
+  try {
+    return typeof player[method] === 'function' ? player[method]() ?? fallback : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function trackSnapshot(player) {
   const state = player?.data;
   const track = state?.item ?? state?.track;
@@ -26,15 +34,15 @@ export function trackSnapshot(player) {
   const artistNames = Array.isArray(track.artists)
     ? track.artists.map(artist => typeof artist === 'string' ? artist : artist?.name).filter(Boolean).join(', ')
     : '';
-  const durationMs = milliseconds(player.getDuration?.() ?? state.duration ?? metadata.duration);
-  const positionMs = milliseconds(player.getProgress?.() ?? state.position_as_of_timestamp);
+  const durationMs = milliseconds(playerValue(player, 'getDuration', state.duration ?? metadata.duration));
+  const positionMs = milliseconds(playerValue(player, 'getProgress', state.position_as_of_timestamp));
   return {
     trackId,
     title: String(track.name || metadata.title || '').slice(0, 200),
     artist: String(artistNames || metadata.artist_name || '').slice(0, 200),
     durationMs,
     positionMs: durationMs ? Math.min(positionMs, durationMs) : positionMs,
-    isPlaying: Boolean(player.isPlaying?.() ?? state.is_playing),
+    isPlaying: Boolean(playerValue(player, 'isPlaying', state.is_playing)),
   };
 }
 
@@ -64,10 +72,11 @@ export async function bridgeRequest(port, path, { token, payload } = {}, fetcher
       credentials: 'omit',
       redirect: 'error',
       referrerPolicy: 'no-referrer',
+      targetAddressSpace: 'loopback',
       signal: AbortSignal.timeout(3500),
     });
   } catch {
-    throw new Error('Could not reach the helper bridge. Start the launcher and check the bridge port and Spotify origin.');
+    throw new Error('Could not reach the helper. Start the launcher and allow local network access if prompted. You can also copy the Spotify track link.');
   }
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
@@ -124,7 +133,9 @@ function createPanel(spicetify) {
     <div class="karaoke-actions">
       <a href="${LAUNCH_URI}">Launch helper</a>
       <a data-role="dashboard" href="${DASHBOARD_URL}" target="_blank" rel="noopener noreferrer external">Open dashboard</a>
+      <button type="button" data-action="copy">Copy Spotify track link</button>
     </div>
+    <input data-role="copied-link" aria-label="Spotify track link" readonly hidden>
     <p data-role="status" aria-live="polite">Helper bridge disconnected</p>
     <form data-role="pair">
       <label>Bridge token
@@ -180,6 +191,7 @@ function createPanel(spicetify) {
     pair.hidden = Boolean(token);
     role('reference').hidden = !token;
     pair.querySelector('button').disabled = pending;
+    action('copy').disabled = !current;
     setButton.disabled = pending || !connected || !current;
     clearButton.disabled = pending || !selection;
     disconnectButton.disabled = pending;
@@ -197,6 +209,23 @@ function createPanel(spicetify) {
     role('feedback').hidden = !message;
     role('feedback').textContent = message;
   }
+
+  action('copy').addEventListener('click', async () => {
+    const track = trackSnapshot(spicetify.Player);
+    if (!track) return;
+    const url = `https://open.spotify.com/track/${track.trackId}`;
+    const field = role('copied-link');
+    try {
+      await navigator.clipboard.writeText(url);
+      field.hidden = true;
+      feedback('Track link copied. Paste it by the backing track in the karaoke dashboard.');
+    } catch {
+      field.value = url;
+      field.hidden = false;
+      field.select();
+      feedback('Copy the selected link and paste it in the karaoke dashboard.');
+    }
+  });
 
   function showError(error) {
     if (error.status === 401) token = '';
@@ -288,7 +317,7 @@ function createPanel(spicetify) {
     pollTimer = setInterval(refresh, 5000);
   }
 
-  const topButton = new spicetify.Topbar.Button('Karaoke', MIC_ICON, button => openPanel(button.element), false, true);
+  const topButton = new spicetify.Topbar.Button('Karaoke', MIC_ICON, () => openPanel(topButton.element), false, true);
   topButton.element?.setAttribute('aria-haspopup', 'dialog');
   topButton.element?.setAttribute('aria-controls', panel.id);
   topButton.element?.setAttribute('aria-expanded', 'false');
@@ -302,6 +331,7 @@ function createPanel(spicetify) {
   action('close').addEventListener('click', () => panel.close());
   panel.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
+      event.preventDefault();
       event.stopPropagation();
       panel.close();
     }
