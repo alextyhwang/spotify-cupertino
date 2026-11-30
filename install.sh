@@ -7,7 +7,7 @@
 # Run with --help for options. Safe to run again: it only changes what is out of date.
 set -euo pipefail
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 REPO="alextyhwang/spotify-cupertino"
 TESTED_SPOTIFY="1.2.71"          # the Spotify version this release was tuned on
 THEME="SpotifyCupertino"

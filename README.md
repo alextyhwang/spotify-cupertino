@@ -22,7 +22,7 @@ Give your agent this:
 
 ## What you get
 
-- **A Mac sidebar instead of Spotify's top bar.** The window buttons, back and forward, search, Home, Browse, Liked Songs and What's New are in the sidebar. Your account and settings are at the bottom.
+- **A collapsible Mac-style sidebar.** Search, Home, Browse, Liked Songs and What's New are in the sidebar. The content toolbar holds the sidebar toggle, history, Friend Activity, profile and Settings. Now Playing and Spotify Connect temporarily collapse the sidebar to make room.
 - **Mac typography.** Real SF Pro at Apple's sizes, with bold titles instead of Spotify's extra-heavy ones.
 - **Liquid Glass window buttons** on macOS 26 and later, placed 20 pt from the top and left like other Mac apps.
 - **Your playlists on Home** as a grid, instead of a long sidebar list.

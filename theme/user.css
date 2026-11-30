@@ -1,8 +1,7 @@
 /* Glassify Sidebar: a sidebar-only, macOS-style take on Glassify for Spicetify.
    Layout: a flush, full-height sidebar (window buttons sit on it, no card border) next to a
    flush content area, like Finder or Music. Light glass: translucent surfaces over one static,
-   blurred copy of the current album art. No backdrop-filter and no animated background, so the
-   backdrop repaints only when the song changes.
+   blurred copy of the current album art. The backdrop crossfades between tracks using opacity.
    Player styles (html class, picked in the profile menu): gs-player-bar (default),
    gs-player-float, gs-player-side. */
 
@@ -21,7 +20,7 @@
   --g-sub: #a1a1a6;
   --g-accent: #0a84ff;
   --gs-side-w: 232px;
-  --g-art: none; /* set by theme.js */
+  --gs-sidebar-inset: 10px;
 }
 /* Small windows (Spotify's 800 px minimum): a narrower sidebar leaves more for content. */
 @media (max-width: 760px) { :root { --gs-side-w: 200px; } }
@@ -46,13 +45,16 @@
   --encore-text-size-larger-4: 28px !important;
   --encore-text-size-larger-5: 30px !important;
 }
-body, button, input, textarea, [class*="encore-text"] {
+body, button, input, textarea {
   font-family: system-ui, BlinkMacSystemFont, sans-serif !important;
 }
 body { -webkit-font-smoothing: antialiased; }
 .encore-text-body-medium-bold, .encore-text-body-small-bold, .encore-text-marginal-bold { font-weight: 600 !important; }
 .encore-text-headline-large, .encore-text-headline-medium { font-weight: 700 !important; }
-[class*="encore-text-title"], [class*="encore-text-headline"] { line-height: 1.2 !important; }
+.encore-text-title-extra-small, .encore-text-title-small, .encore-text-title-medium,
+.encore-text-title-large, .encore-text-headline-medium, .encore-text-headline-large {
+  line-height: 1.2 !important;
+}
 /* Playlist/album/artist title: Spotify fits it up to 96 px with an inline size. */
 .main-entityHeader-title h1, .main-entityHeader-title .encore-text-headline-large {
   font-size: 30px !important; line-height: 1.15 !important; white-space: normal !important;
@@ -68,20 +70,30 @@ body { min-width: 0 !important; min-height: 0 !important; }
   gap: 0 !important;
   padding: 0 !important;
 }
-.Root__top-container::before {
-  content: "";
+.gs-backdrop {
   position: fixed;
   inset: -12%;
   z-index: -1;
-  background: var(--g-art) center / cover no-repeat;
-  filter: blur(64px) saturate(1.5) brightness(0.55);
-  transform: translateZ(0); /* own layer: content repaints never re-blur it */
+  pointer-events: none;
+}
+.gs-backdrop canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   contain: strict;
   pointer-events: none;
 }
-/* Window resizing is a continuous layout operation. Skip the large filtered backdrop while
-   the frame is changing, then restore it 140 ms after the last resize event. */
-html.gs-resizing .Root__top-container::before { display: none !important; }
+/* Keep the main scroll thumb on its own layer while visible. Only fade the
+   overlay itself; do not ease its geometry as Spotify updates the scroll range. */
+.Root__main-view .os-scrollbar.os-scrollbar-vertical {
+  transition-property: opacity, visibility;
+}
+.Root__main-view .os-scrollbar-vertical.os-scrollbar-visible .os-scrollbar-handle {
+  will-change: transform;
+  transition-property: opacity, background-color, border-color;
+}
 
 /* ── Layout: flush surfaces, hairline dividers ────────────────────────────── */
 .Root__nav-bar,
@@ -101,7 +113,11 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   background: var(--g-side) !important;
   box-shadow: inset -1px 0 0 var(--g-hairline) !important;
 }
-.Root__main-view { min-width: 0 !important; background: var(--g-content) !important; }
+.Root__main-view {
+  min-width: 0 !important;
+  padding-top: var(--gs-titlebar, 49px);
+  background: var(--g-content) !important;
+}
 .Root__right-sidebar > * { background: var(--g-content) !important; box-shadow: inset 1px 0 0 var(--g-hairline) !important; }
 
 /* Pages paint their own copy of the base colour (artist pages, the search "Top result" card,
@@ -129,10 +145,7 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
 }
 .x-explicit-label { color: #1c1c1e !important; } /* its letter used the now-transparent base colour */
 
-/* ── No top bar ───────────────────────────────────────────────────────────
-   The bar collapses to 0 px and is hidden; Spotify's own back/forward, search box, account
-   button and Friend Activity stay visible, placed over the sidebar's slots (positions come
-   from theme.js as --gs-* variables). */
+/* Reposition Spotify's native controls into the content toolbar and sidebar. */
 .Root__globalNav {
   height: 0 !important;
   min-height: 0 !important;
@@ -147,6 +160,8 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
 /* Anything clickable must opt out of window dragging, or macOS treats the click as a drag
    (and a double-click zooms the window). */
 #gs-sidebar button,
+.gs-sidebar-toggle,
+.gs-toolbar-settings,
 .main-globalNav-historyButtons,
 .main-globalNav-searchInputSection,
 .main-topBar-topbarContentRight,
@@ -156,22 +171,33 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   app-region: no-drag;
 }
 
-/* Back / forward: right of the window buttons, centred on their line (theme.js sets the
-   title bar so the buttons sit 20 pt from the top and the left). */
+/* Native back and forward buttons share a segmented control in the content toolbar. */
 .main-globalNav-historyButtons {
   visibility: visible;
   position: fixed !important;
   top: calc(var(--gs-titlebar, 49px) / 2 - 14px);
-  left: calc(var(--gs-side-w) - 66px);
+  left: calc(var(--gs-side-w) + 56px);
   height: 28px !important;
-  gap: 2px;
+  padding: 0 !important;
+  gap: 0 !important;
   align-items: center;
+  background: var(--g-hover);
+  box-shadow: inset 0 0 0 1px var(--g-edge);
+  border-radius: 14px;
 }
 .main-globalNav-historyButtons button {
   width: 28px !important; height: 28px !important; min-height: 0 !important; padding: 0 !important;
-  color: var(--g-sub) !important;
+  color: var(--g-text) !important;
 }
-.main-globalNav-historyButtons button svg { width: 16px !important; height: 16px !important; }
+.main-globalNav-historyButtons button svg { width: 14px !important; height: 14px !important; }
+.main-globalNav-historyButtons::after {
+  content: "";
+  position: absolute;
+  inset: 6px auto 6px 50%;
+  width: 1px;
+  background: var(--g-edge);
+  pointer-events: none;
+}
 
 /* Search suggestions (Spotify's "enableSearchSuggestions" flag): the dropdown is as wide as
    the input by default, which in the sidebar truncates every result. Let it float wider. */
@@ -191,20 +217,23 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
 .main-globalNav-searchInputSection {
   visibility: visible;
   position: fixed !important;
-  top: var(--gs-search-top, 51px) !important;
-  left: var(--gs-search-left, 12px);
-  width: var(--gs-search-width, 208px);
+  top: calc(var(--gs-titlebar, 49px) + 2px) !important;
+  left: var(--gs-sidebar-inset);
+  width: calc(var(--gs-side-w) - 2 * var(--gs-sidebar-inset));
   height: 30px !important;
   padding: 0 !important;
   display: flex !important;
   align-items: center;
 }
 .main-globalNav-searchInputSection > form { flex: 1; }
+/* Spotify's default transition also animates the input width after the rail snaps. */
+.main-globalNav-searchInputSection > form,
+.main-globalNav-searchInputSection input.main-topBar-searchBar { transition: none !important; }
 .Root__globalNav form[role="search"],
 .Root__globalNav form[role="search"] > div { height: 30px !important; background: transparent !important; background-image: none !important; }
 .Root__globalNav form[role="search"] > [class*="form-input-icon__icon"] {
   height: 30px !important; width: 30px !important; top: 0 !important; transform: none !important;
-  align-items: center !important; justify-content: center !important; color: var(--g-sub) !important;
+  align-items: center !important; justify-content: center !important; color: var(--g-text) !important;
 }
 .Root__globalNav form[role="search"] > [class*="form-input-icon__icon"] svg { transform: scale(0.75); }
 .Root__globalNav form[role="search"] > [class*="form-input-icon__icon--trailing"],
@@ -213,31 +242,67 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   height: 30px !important; block-size: 30px !important; min-block-size: 0 !important;
   padding-block: 0 !important; padding-inline: 30px 10px !important;
   border-radius: 15px !important; font-size: 13px !important; font-weight: 600 !important;
-  background: rgb(59, 60, 62) !important; border: 1px solid rgba(0, 0, 0, 0.5) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  color: var(--g-text) !important;
+  background: rgb(255 255 255 / 8%) !important;
+  border: 1px solid var(--g-edge) !important;
+  box-shadow: none !important;
 }
-.Root__globalNav input.main-topBar-searchBar::placeholder { color: var(--g-sub); }
+/* Spotify makes the placeholder transparent while the search is idle. */
+.Root__globalNav input.main-topBar-searchBar::placeholder {
+  color: var(--g-sub) !important;
+  opacity: 1;
+}
 
-/* Account + Friend Activity in the sidebar footer */
+/* Account, Friend Activity and Settings share the trailing toolbar. */
+:root { --gs-toolbar-end: 16px; --gs-toolbar-button: 32px; --gs-toolbar-gap: 4px; }
 .main-topBar-topbarContentRight {
   visibility: visible;
   position: fixed !important;
-  top: var(--gs-account-top, 600px);
-  left: var(--gs-account-left, 12px);
+  top: calc(var(--gs-titlebar, 49px) / 2 - 16px);
+  right: calc(var(--gs-toolbar-end) + var(--gs-toolbar-button) + var(--gs-toolbar-gap));
+  left: auto;
+  margin: 0;
   height: 32px !important;
   gap: 4px;
   align-items: center;
-  flex-direction: row-reverse; /* avatar first, then Friend Activity */
+  flex-direction: row;
 }
-/* Spotify drops these at narrow widths; in the sidebar there is room. */
+/* Keep Friend Activity available at narrow widths. */
 .main-topBar-topbarContentRight .main-actionButtons { display: flex !important; gap: 0; }
 .main-topBar-topbarContentRight button[aria-label="What's New"] { display: none !important; }
 .main-topBar-topbarContentRight button[aria-label="Friend Activity"] {
   display: flex !important;
   width: 32px !important; height: 32px !important; min-width: 32px !important; padding: 0 !important;
-  border-radius: 8px !important; background: transparent !important; color: var(--g-sub) !important;
+  border-radius: 8px !important; background: transparent !important; color: var(--g-text) !important;
 }
 .main-topBar-topbarContentRight button[aria-label="Friend Activity"]:hover { background: var(--g-hover) !important; color: var(--g-text) !important; }
-.main-topBar-topbarContentRight button[aria-label="Friend Activity"] svg { width: 16px !important; height: 16px !important; }
+.main-topBar-topbarContentRight button[aria-label="Friend Activity"] svg { display: none; }
+/* Keep Spotify's button and tooltip, with a matching 24-unit, 1.8-stroke glyph. */
+.main-topBar-topbarContentRight button[aria-label="Friend Activity"]::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 19v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.gs-toolbar-settings {
+  position: fixed;
+  z-index: 21;
+  top: calc(var(--gs-titlebar, 49px) / 2 - 16px);
+  right: var(--gs-toolbar-end);
+  display: grid;
+  place-items: center;
+  width: var(--gs-toolbar-button);
+  height: var(--gs-toolbar-button);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--g-text);
+}
+.gs-toolbar-settings:hover { background: var(--g-hover); }
+.gs-toolbar-settings[aria-current="page"] { background: var(--g-press); }
+.gs-toolbar-settings svg { width: 16px; height: 16px; }
 .main-topBar-topbarContentRight button[data-testid="user-widget-link"] {
   width: 30px !important; height: 30px !important; min-width: 30px !important; padding: 1px !important;
   border-radius: 50% !important; background: rgba(255, 255, 255, 0.08) !important;
@@ -252,11 +317,11 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 0 10px 8px;
+  padding: 0 var(--gs-sidebar-inset) 8px;
   color: var(--g-text);
   font-size: 13px;
 }
-#gs-sidebar .gs-side-top { flex: none; height: var(--gs-titlebar, 49px); } /* window buttons + back/forward */
+#gs-sidebar .gs-side-top { flex: none; height: var(--gs-titlebar, 49px); } /* window buttons */
 #gs-sidebar .gs-search-slot { flex: none; height: 30px; margin: 2px 0 10px; } /* same edges as the nav rows */
 #gs-sidebar .gs-nav { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: none; }
 #gs-sidebar .gs-section {
@@ -279,32 +344,65 @@ html.gs-resizing .Root__top-container::before { display: none !important; }
   text-align: left;
   cursor: default; /* macOS sidebars don't use the pointing hand */
 }
-#gs-sidebar .gs-item svg,
-#gs-sidebar .gs-icon-btn svg { width: 16px; height: 16px; flex: none; color: var(--g-accent); }
+#gs-sidebar .gs-item svg { width: 16px; height: 16px; flex: none; color: var(--g-text); }
 #gs-sidebar .gs-item:hover { background: var(--g-hover); }
 #gs-sidebar .gs-item:active { background: var(--g-press); }
 #gs-sidebar .gs-item.is-active { background: rgba(255, 255, 255, 0.12); }
-#gs-sidebar .gs-side-footer {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 40px;
-  padding: 4px 2px 0;
-}
-#gs-sidebar .gs-account-slot { width: 70px; height: 32px; }
-#gs-sidebar .gs-icon-btn {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: 8px; background: transparent; cursor: default;
-}
-#gs-sidebar .gs-icon-btn svg { color: var(--g-sub); }
-#gs-sidebar .gs-icon-btn:hover { background: var(--g-hover); }
-#gs-sidebar .gs-icon-btn.is-active svg { color: var(--g-accent); }
 #gs-sidebar button:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
 
 /* Spotify's own lyrics button is redundant when Spicy Lyrics / Beautiful Lyrics is installed */
 html.gs-has-lyrics-ext .Root__now-playing-bar [data-testid="lyrics-button"] { display: none !important; }
 
+/* The toggle stays in the content toolbar when the sidebar becomes an icon rail. */
+.gs-sidebar-toggle {
+  position: fixed;
+  z-index: 21;
+  top: calc(var(--gs-titlebar, 49px) / 2 - 14px);
+  left: calc(var(--gs-side-w) + 20px);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--g-text);
+}
+.gs-sidebar-toggle:hover { background: var(--g-hover); color: var(--g-text); }
+.gs-sidebar-toggle svg { width: 16px; height: 16px; }
+html.gs-sidebar-collapsed { --gs-side-w: max(64px, var(--gs-window-controls-width, 86px)); }
+html.gs-sidebar-collapsed #gs-sidebar .gs-item {
+  flex: none;
+  width: 36px;
+  align-self: center;
+  justify-content: center;
+  padding: 0;
+}
+html.gs-sidebar-collapsed #gs-sidebar .gs-item span { display: none; }
+html.gs-sidebar-collapsed #gs-sidebar .gs-section {
+  width: 20px;
+  height: 1px;
+  margin: 8px auto;
+  overflow: hidden;
+  font-size: 0;
+  background: var(--g-hairline);
+}
+html.gs-sidebar-collapsed .main-globalNav-searchInputSection {
+  left: calc((var(--gs-side-w) - 30px) / 2);
+  width: 30px;
+}
+html.gs-sidebar-collapsed .main-globalNav-searchInputSection:focus-within {
+  left: var(--gs-sidebar-inset);
+  width: min(220px, calc(100vw - 24px));
+}
+html.gs-sidebar-collapsed .main-globalNav-searchInputSection:not(:focus-within) input {
+  padding-inline: 0 !important;
+  color: transparent !important;
+}
+html.gs-sidebar-collapsed .main-globalNav-searchInputSection:not(:focus-within) input::placeholder {
+  color: transparent !important;
+}
 /* ── Home: "Your Playlists" grid (from the old sidebar) ─────────────────── */
 /* Home's content is a wrapping flex row; its sections are full width inside its padding. */
 #gs-home-playlists { flex: 0 0 100%; width: 100%; margin: 8px 0 28px; color: var(--g-text); }
@@ -363,6 +461,21 @@ html.gs-has-lyrics-ext .Root__now-playing-bar [data-testid="lyrics-button"] { di
 .main-entityHeader-container:not(:has(.main-entityHeader-backgroundImage, [data-testid="background-image"])) {
   height: auto !important; min-height: 0 !important; max-height: none !important;
   padding-top: var(--content-spacing) !important;
+}
+/* Artist banners are viewport-sized siblings of the scrolling header. Fade the
+   artwork into the theme backdrop before the track rows start. */
+.Root__main-view .main-entityHeader-background.main-entityHeader-gradient {
+  mask-image: linear-gradient(to bottom, #000 28%, transparent 94%);
+  /* Reuse Spotify's scroll progress so the banner clears the moving track rows. */
+  opacity: clamp(0, 1 - var(--scroll, 0) * 8, 1) !important;
+}
+/* Spotify fades in a second, solid panel behind the sticky artist controls.
+   The sticky top bar already supplies its own background. */
+.main-entityHeader-gradient + .main-entityHeader-overlay::after {
+  content: none;
+}
+.main-entityHeader-withBackgroundImage .main-entityHeader-headerText {
+  text-shadow: 0 1px 6px rgb(0 0 0 / 80%);
 }
 /* Browse */
 .T0fKO6B7LQSCE_VaSM1P .contentSpacing > .main-gridContainer-gridContainer > ._YN9HVrnrcvnaCjYnNkM { margin-top: 0 !important; }
@@ -524,8 +637,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   outline-offset: 2px;
 }
 @media (prefers-reduced-transparency: reduce) {
-  .Root__top-container::before { display: none; }
+  .gs-backdrop { display: none; }
   .Root__nav-bar { background: #232326 !important; }
+  .Root__globalNav input.main-topBar-searchBar { background: #353538 !important; }
   .Root__main-view, .Root__right-sidebar > * { background: #18181a !important; }
   .Root__now-playing-bar { background: #1f1f22 !important; }
 }

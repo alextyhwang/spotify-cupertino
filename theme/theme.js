@@ -1,9 +1,8 @@
 // Spotify Cupertino: a sidebar-only, macOS-style layout for Spotify.
-// - No top bar. The sidebar holds: window controls + back/forward, Spotify's own search box,
-//   navigation, and a footer with the account button, Friend Activity and Settings.
+// - The content toolbar holds the sidebar toggle, history, account, Friend Activity and Settings.
+//   The sidebar holds the window controls, search and navigation.
 // - Spotify's native back/forward, search, account and Friend Activity elements are kept
-//   (they ignore programmatic clicks) and positioned into the sidebar by CSS, using the
-//   sidebar's measured box (--gs-nav-*).
+//   (they ignore programmatic clicks) and positioned by CSS.
 // - Playlists move from the sidebar to a "Your Playlists" grid at the top of Home.
 // - Backdrop: the current track's album art. Spotify's lyrics button is hidden when
 //   Spicy Lyrics or Beautiful Lyrics is installed.
@@ -52,25 +51,13 @@
   // corners can be concentric: inner radius = window radius - inset.
   const WINDOW_RADIUS_PT = 16;
   let layoutFrame = 0;
-  let resizeEnd = 0;
-  const syncTitlebar = () => {
-    const zoom = outerWidth / innerWidth || 1;
-    root.style.setProperty("--gs-titlebar", `${(TITLEBAR_PT / zoom).toFixed(2)}px`);
-    root.style.setProperty("--gs-window-r", `${(WINDOW_RADIUS_PT / zoom).toFixed(2)}px`);
-  };
   const scheduleLayout = () => {
-    root.classList.add("gs-resizing");
-    clearTimeout(resizeEnd);
-    resizeEnd = setTimeout(() => root.classList.remove("gs-resizing"), 140);
     if (layoutFrame) return;
     layoutFrame = requestAnimationFrame(() => {
       layoutFrame = 0;
-      syncTitlebar();
-      placeNative();
-      measure();
+      syncLayout();
     });
   };
-  syncTitlebar();
   window.addEventListener("resize", scheduleLayout, { passive: true });
 
   // ── Backdrop ─────────────────────────────────────────────────────────────
@@ -80,13 +67,71 @@
     if (uri.startsWith("spotify:mosaic:")) return `https://mosaic.scdn.co/${size}/${uri.slice(15).split(":").join("")}`;
     return uri;
   };
-  let lastArt = "";
-  const updateArt = () => {
+  const backdrop = document.createElement("div");
+  backdrop.className = "gs-backdrop";
+  backdrop.setAttribute("aria-hidden", "true");
+  navBar.closest(".Root__top-container")?.prepend(backdrop);
+  let requestedArt = "";
+  let artworkRequest = 0;
+  let currentArt;
+  let incomingArt;
+  let artworkFade;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const finishArtworkFade = () => {
+    currentArt?.remove();
+    currentArt = incomingArt;
+    incomingArt = null;
+    artworkFade = null;
+  };
+  const settleArtwork = () => {
+    if (!artworkFade) return;
+    artworkFade.cancel();
+    finishArtworkFade();
+  };
+  window.addEventListener("blur", settleArtwork);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) settleArtwork();
+  });
+  const updateArt = async () => {
     const meta = S.Player.data?.item?.metadata || {};
     const url = imageUrl(meta.image_small_url || meta.image_url);
-    if (!url || url === lastArt) return;
-    lastArt = url;
-    root.style.setProperty("--g-art", `url("${url}")`);
+    if (!url || url === requestedArt) return;
+    requestedArt = url;
+    const request = ++artworkRequest;
+    const image = new Image();
+    image.alt = "";
+    image.src = url;
+    try {
+      await image.decode();
+    } catch {
+      if (request === artworkRequest) requestedArt = "";
+      return;
+    }
+    if (request !== artworkRequest) return;
+    // Rasterize the filter once on a small surface. CSS scales the finished artwork.
+    const art = document.createElement("canvas");
+    const size = 160;
+    art.width = art.height = size;
+    const context = art.getContext("2d");
+    if (!context) return;
+    const scale = (size + 32) / Math.min(image.naturalWidth, image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    context.filter = "blur(8px) saturate(1.5) brightness(0.55)";
+    context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+
+    settleArtwork();
+    backdrop.append(art);
+    if (!currentArt || document.hidden || !document.hasFocus() || reduceMotion.matches) {
+      currentArt?.remove();
+      currentArt = art;
+      return;
+    }
+    incomingArt = art;
+    artworkFade = art.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 200, easing: "ease-in-out",
+    });
+    artworkFade.onfinish = finishArtworkFade;
   };
   S.Player.addEventListener("songchange", updateArt);
   updateArt();
@@ -114,6 +159,49 @@
     marketplace: svg('<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5h16v2a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0Z"/><path d="M5.5 13.5V20h13v-6.5"/>'),
     settings: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
   };
+  const collapseIcon = svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/>');
+  const panelButtons = [
+    '[data-testid="control-button-npv"]',
+    'button[data-restore-focus-key="device_picker"]',
+  ];
+  const openPanels = panelButtons.map(() => false);
+  let manualCollapsed = false;
+  let panelOverride = null;
+  const syncSidebar = () => {
+    const collapsed = panelOverride ?? manualCollapsed;
+    root.classList.toggle("gs-sidebar-collapsed", collapsed);
+    const toggle = document.querySelector(".gs-sidebar-toggle");
+    if (toggle) {
+      const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+    }
+    syncPlayerLayout();
+    scheduleLayout();
+  };
+  let observedControls;
+  const syncPanels = () => {
+    const next = panelButtons.map((selector) =>
+      !!observedControls?.querySelector(`${selector}[aria-pressed="true"]`));
+    if (next.some((open, i) => open && !openPanels[i])) panelOverride = true;
+    else if (!next.some(Boolean)) panelOverride = null;
+    if (next.every((open, i) => open === openPanels[i])) return;
+    next.forEach((open, i) => { openPanels[i] = open; });
+    syncSidebar();
+  };
+  const panelObserver = new MutationObserver(syncPanels);
+  const watchPanels = () => {
+    const controls = document.querySelector(".main-nowPlayingBar-extraControls");
+    if (controls === observedControls) return;
+    panelObserver.disconnect();
+    observedControls = controls;
+    if (controls) panelObserver.observe(controls, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"],
+    });
+    syncPanels();
+  };
+
   const NAV = [
     { section: null, items: [
       { id: "home", label: "Home", run: () => H.push("/"), on: (p) => p === "/" },
@@ -136,40 +224,50 @@
     side.id = "gs-sidebar";
     const nav = NAV.map((g) => `
       ${g.section ? `<div class="gs-section">${g.section}</div>` : ""}
-      ${g.items.map((i) => `<button type="button" class="gs-item" data-nav="${i.id}">${ICONS[i.id]}<span>${i.label}</span></button>`).join("")}`).join("");
+      ${g.items.map((i) => `<button type="button" class="gs-item" data-nav="${i.id}" aria-label="${i.label}" title="${i.label}">${ICONS[i.id]}<span>${i.label}</span></button>`).join("")}`).join("");
     side.innerHTML = `
       <div class="gs-side-top" aria-hidden="true"></div>
       <div class="gs-search-slot" aria-hidden="true"></div>
-      <nav class="gs-nav" aria-label="Navigation">${nav}</nav>
-      <div class="gs-side-footer">
-        <div class="gs-account-slot" aria-hidden="true"></div>
-        <button type="button" class="gs-icon-btn" data-nav="settings" aria-label="Settings" title="Settings">${ICONS.settings}</button>
-      </div>`;
+      <nav id="gs-sidebar-nav" class="gs-nav" aria-label="Navigation">${nav}</nav>`;
     for (const g of NAV) for (const i of g.items) side.querySelector(`[data-nav="${i.id}"]`).addEventListener("click", i.run);
-    side.querySelector('[data-nav="settings"]').addEventListener("click", () => H.push("/preferences"));
     navBar.prepend(side);
+    syncSidebar();
     syncActive();
+  };
+  const buildToolbar = () => {
+    if (document.querySelector(".gs-sidebar-toggle")) return;
+    const main = document.querySelector(".Root__main-view");
+    if (!main) return;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "gs-sidebar-toggle";
+    toggle.setAttribute("aria-controls", "gs-sidebar-nav");
+    toggle.innerHTML = collapseIcon;
+    toggle.addEventListener("click", () => {
+      const next = !root.classList.contains("gs-sidebar-collapsed");
+      if (openPanels.some(Boolean)) panelOverride = next;
+      else manualCollapsed = next;
+      syncSidebar();
+    });
+    const settings = document.createElement("button");
+    settings.type = "button";
+    settings.className = "gs-toolbar-settings";
+    settings.title = "Settings";
+    settings.setAttribute("aria-label", "Settings");
+    settings.innerHTML = ICONS.settings;
+    settings.addEventListener("click", () => H.push("/preferences"));
+    main.prepend(toggle, settings);
+    syncSidebar();
   };
   const syncActive = () => {
     const p = path();
     for (const g of NAV) for (const i of g.items) document.querySelector(`#gs-sidebar [data-nav="${i.id}"]`)?.classList.toggle("is-active", i.on(p));
-    document.querySelector('#gs-sidebar [data-nav="settings"]')?.classList.toggle("is-active", p.startsWith("/preferences"));
+    const settings = document.querySelector(".gs-toolbar-settings");
+    if (settings) {
+      if (p.startsWith("/preferences")) settings.setAttribute("aria-current", "page");
+      else settings.removeAttribute("aria-current");
+    }
   };
-
-  // Position Spotify's native pieces over the sidebar's slots.
-  const placeNative = () => {
-    const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
-    const nav = navBar.getBoundingClientRect();
-    const search = box("#gs-sidebar .gs-search-slot");
-    const account = box("#gs-sidebar .gs-account-slot");
-    const set = (k, v) => root.style.setProperty(k, `${Math.round(v)}px`);
-    set("--gs-nav-left", nav.left);
-    set("--gs-nav-top", nav.top);
-    set("--gs-nav-width", nav.width);
-    if (search) { set("--gs-search-top", search.top); set("--gs-search-left", search.left); set("--gs-search-width", search.width); }
-    if (account) { set("--gs-account-top", account.top); set("--gs-account-left", account.left); }
-  };
-  new ResizeObserver(scheduleLayout).observe(navBar);
 
   // ── Player style: bar (default) · float · side ───────────────────────────
   const STYLES = [["bar", "Bar"], ["float", "Floating"], ["side", "In sidebar"]];
@@ -178,20 +276,47 @@
   try { style = localStorage.getItem(KEY) || "bar"; } catch {}
   const applyStyle = (s) => {
     style = STYLES.some(([id]) => id === s) ? s : "bar";
-    for (const [id] of STYLES) root.classList.toggle(`gs-player-${id}`, id === style);
     try { localStorage.setItem(KEY, style); } catch {}
-    scheduleLayout();
+    syncPlayerLayout();
   };
   // Floating player spans the content area; the sidebar card reserves its own height.
-  const mainView = document.querySelector(".Root__main-view");
-  const playerBar = document.querySelector(".Root__now-playing-bar");
-  const measure = () => {
-    const set = (k, v) => root.style.setProperty(k, `${Math.round(v)}px`);
-    if (mainView) { const r = mainView.getBoundingClientRect(); set("--gs-main-left", r.left); set("--gs-main-width", r.width); }
-    if (playerBar && style === "side") set("--gs-player-h", playerBar.getBoundingClientRect().height + 12);
+  const playerObserver = new ResizeObserver(scheduleLayout);
+  let observedPlayerLayout;
+  let playerLayout;
+  const syncPlayerLayout = () => {
+    const next = style === "side" && root.classList.contains("gs-sidebar-collapsed") ? "bar" : style;
+    if (playerLayout === next) return;
+    playerLayout = next;
+    for (const [id] of STYLES) root.classList.toggle(`gs-player-${id}`, id === playerLayout);
+    scheduleLayout();
   };
-  if (mainView) new ResizeObserver(scheduleLayout).observe(mainView);
-  if (playerBar) new ResizeObserver(scheduleLayout).observe(playerBar);
+  const syncLayout = () => {
+    const zoom = outerWidth / innerWidth || 1;
+    const mainView = playerLayout === "float" ? document.querySelector(".Root__main-view") : null;
+    const playerBar = playerLayout !== "bar" ? document.querySelector(".Root__now-playing-bar") : null;
+    const target = mainView ?? playerBar;
+    if (observedPlayerLayout !== target) {
+      playerObserver.disconnect();
+      observedPlayerLayout = target;
+      if (target) playerObserver.observe(target);
+    }
+    const main = mainView?.getBoundingClientRect();
+    const player = playerLayout === "side" ? playerBar?.getBoundingClientRect() : null;
+
+    // Read all geometry before changing inherited styles, and skip unchanged values.
+    const set = (name, value, target = root) => {
+      const pixels = `${value}px`;
+      if (target.style.getPropertyValue(name) !== pixels) target.style.setProperty(name, pixels);
+    };
+    set("--gs-titlebar", (TITLEBAR_PT / zoom).toFixed(2));
+    set("--gs-window-controls-width", Math.ceil(94 / zoom));
+    set("--gs-window-r", (WINDOW_RADIUS_PT / zoom).toFixed(2));
+    if (main && playerBar) {
+      set("--gs-main-left", main.left, playerBar);
+      set("--gs-main-width", main.width, playerBar);
+    }
+    if (player) set("--gs-player-h", player.height + 12, navBar);
+  };
   applyStyle(style);
   window.SpotifyCupertino = window.GlassifySidebar = { setPlayerStyle: applyStyle, get playerStyle() { return style; } };
   const registerMenu = (tries = 0) => {
@@ -251,15 +376,21 @@
     host.prepend(sec);
     // Collapsed: exactly two full rows, whatever the width.
     const grid = sec.querySelector(".gs-grid");
+    const tilesInGrid = [...grid.querySelectorAll(".gs-tile")];
+    let visibleCount = tilesInGrid.length;
     const fitRows = () => {
-      const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length || 1;
-      const open = sec.classList.contains("is-expanded");
-      grid.querySelectorAll(".gs-tile").forEach((t, i) => { t.hidden = !open && i >= cols * 2; });
+      const nextCount = sec.classList.contains("is-expanded")
+        ? tilesInGrid.length
+        : Math.min(tilesInGrid.length, getComputedStyle(grid).gridTemplateColumns.split(" ").length * 2);
+      for (let i = Math.min(nextCount, visibleCount); i < Math.max(nextCount, visibleCount); i++) {
+        tilesInGrid[i].hidden = i >= nextCount;
+      }
+      visibleCount = nextCount;
     };
     new ResizeObserver(fitRows).observe(grid);
     fitRows();
-    // The library list omits some covers (e.g. auto-generated mosaics); fetch those lazily.
-    sec.querySelectorAll(".gs-tile").forEach(async (tile) => {
+    // The library list omits some covers (e.g. auto-generated mosaics).
+    tilesInGrid.forEach(async (tile) => {
       const uri = tile.dataset.uri;
       if (uri === "liked" || tile.querySelector("img")) return;
       try {
@@ -293,13 +424,19 @@
     homeWatch.observe(target, { childList: true, subtree: true });
     setTimeout(() => { homeWatch?.disconnect(); homeWatch = null; }, 3000);
   };
-  H.listen(() => { ensureHomeSoon(); setTimeout(() => { syncActive(); shortPlaceholder(); }, 60); });
-  new MutationObserver(() => { buildSidebar(); scheduleLayout(); }).observe(navBar, { childList: true });
+  H.listen(() => {
+    syncActive();
+    ensureHomeSoon();
+    requestAnimationFrame(() => { buildToolbar(); shortPlaceholder(); watchPanels(); });
+  });
+  new MutationObserver(buildSidebar).observe(navBar, { childList: true });
 
   buildSidebar();
-  placeNative();
+  buildToolbar();
+  syncActive();
+  watchPanels();
   syncLyrics();
   shortPlaceholder();
   loadPlaylists().then(ensureHomeSoon);
-  setTimeout(() => { placeNative(); syncLyrics(); shortPlaceholder(); measure(); }, 2000);
+  setTimeout(() => { syncLyrics(); shortPlaceholder(); watchPanels(); scheduleLayout(); }, 2000);
 })();
