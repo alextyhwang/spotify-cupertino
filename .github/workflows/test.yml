@@ -15,6 +15,7 @@ jobs:
       - run: shellcheck -S warning install.sh
       - run: bash -n install.sh
       - run: node --check theme/theme.js && node --check extensions/spotify-perf.js && node --check extensions/disable-canvas.js
+      - run: node --test tests/spicetify-karaoke.test.mjs
 
   install:
     name: ${{ matrix.scenario }} (${{ matrix.os }})
@@ -47,7 +48,7 @@ jobs:
           grep -E "current_theme|extensions" "$(spicetify -c)"
 
       - name: Install (all extras)
-        run: ./install.sh --yes --with-spicy-lyrics --with-marketplace --with-adblock --no-launch
+        run: ./install.sh --yes --with-spicy-lyrics --with-karaoke --with-marketplace --with-adblock --no-launch
 
       - name: Check
         run: ./install.sh --check
@@ -58,7 +59,7 @@ jobs:
           cfg="$("$SP" -c)"; grep -E "current_theme|color_scheme|extensions|custom_apps|inject_theme_js" "$cfg"
           xpui="$(ls -d /Applications/Spotify.app/Contents/Resources/Apps/xpui ~/Applications/Spotify.app/Contents/Resources/Apps/xpui 2>/dev/null | head -1)"
           ls "$xpui/extensions"
-          for f in theme.js spotify-perf.js disable-canvas.js adblock.js spicy-lyrics.mjs; do test -f "$xpui/extensions/$f" || { echo "missing $f"; exit 1; }; done
+          for f in theme.js spotify-perf.js disable-canvas.js adblock.js spicy-lyrics.mjs spicetify-karaoke.mjs; do test -f "$xpui/extensions/$f" || { echo "missing $f"; exit 1; }; done
           grep -q "gs-sidebar" "$xpui/extensions/theme.js"
           test -f "$xpui/spicetify-routes-marketplace.js"
           launchctl print "gui/$(id -u)/com.github.alextyhwang.spotify-cupertino" | head -5
@@ -74,6 +75,7 @@ jobs:
           xpui="$(ls -d /Applications/Spotify.app/Contents/Resources/Apps/xpui ~/Applications/Spotify.app/Contents/Resources/Apps/xpui 2>/dev/null | head -1)"
           ! test -f "$HOME/Library/LaunchAgents/com.github.alextyhwang.spotify-cupertino.plist"
           ! grep -q "spotify-perf.js" "$xpui/index.html" 2>/dev/null
+          if grep -Fq "spicetify-karaoke.mjs" "$xpui/index.html" 2>/dev/null; then echo "karaoke extension was not removed"; exit 1; fi
           ! test -d "$HOME/.config/spicetify/Themes/SpotifyCupertino"
           if ./install.sh --check; then echo "check should fail after uninstall"; exit 1; fi
 

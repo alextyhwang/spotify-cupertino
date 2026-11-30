@@ -13,6 +13,7 @@ TESTED_SPOTIFY="1.2.71"          # the Spotify version this release was tuned on
 THEME="SpotifyCupertino"
 SCHEME="Glass"
 OUR_EXTENSIONS=(spotify-perf.js disable-canvas.js)
+KARAOKE_EXTENSION="spicetify-karaoke.mjs"
 STATE_DIR="$HOME/.spotify-cupertino"
 AGENT_LABEL="com.github.alextyhwang.spotify-cupertino"
 AGENT_PLIST="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
@@ -23,7 +24,7 @@ SPICY_LYRICS_URL="https://raw.githubusercontent.com/Spikerko/spicy-lyrics/main/b
 
 # ── Options ──────────────────────────────────────────────────────────────────
 ACTION="install"; ASSUME_YES=0; LAUNCH=1; AUTO_REAPPLY=1; BLOCK_UPDATES=0
-WANT_ADBLOCK=""; WANT_LYRICS=""; WANT_MARKETPLACE=""
+WANT_ADBLOCK=""; WANT_LYRICS=""; WANT_MARKETPLACE=""; WANT_KARAOKE=0
 SOURCE_DIR="${SPOTIFY_CUPERTINO_SOURCE:-}"
 
 usage() {
@@ -35,6 +36,7 @@ Usage: install.sh [options]
   (no options)          Install or update. Asks about optional extras if run in a terminal.
   --yes, -y             Don't ask anything; extras stay off unless their flag is given.
   --with-spicy-lyrics   Also install Spicy Lyrics (word-by-word lyrics, from Spikerko/spicy-lyrics).
+  --with-karaoke        Add the local-helper Karaoke control extension.
   --with-marketplace    Also install the Spicetify Marketplace (browse more themes/extensions).
   --with-adblock        Also install adblock.js (from rxri/spicetify-extensions). Blocking ads
                         is against Spotify's terms of service; use at your own risk.
@@ -52,6 +54,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) ASSUME_YES=1 ;;
     --with-spicy-lyrics) WANT_LYRICS=1 ;;
+    --with-karaoke) WANT_KARAOKE=1 ;;
     --with-marketplace) WANT_MARKETPLACE=1 ;;
     --with-adblock) WANT_ADBLOCK=1 ;;
     --without-spicy-lyrics) WANT_LYRICS=0 ;;
@@ -236,6 +239,9 @@ do_install() {
   [ -n "$WANT_ADBLOCK" ] || { ask "Add adblock.js? (against Spotify's terms; at your own risk)" n && WANT_ADBLOCK=1 || WANT_ADBLOCK=0; }
 
   fetch_sources
+  if [ "$WANT_KARAOKE" = 1 ]; then
+    [ -f "$SOURCE_DIR/extensions/$KARAOKE_EXTENSION" ] || die "Karaoke extension is missing from this checkout or release."
+  fi
   local sdir; sdir="$(spice_dir)"
   mkdir -p "$STATE_DIR" "$sdir/Themes/$THEME" "$sdir/Extensions"
 
@@ -250,6 +256,11 @@ do_install() {
   ok "Theme: $THEME"
   for e in "${OUR_EXTENSIONS[@]}"; do cp "$SOURCE_DIR/extensions/$e" "$sdir/Extensions/$e"; add_ext "$e"; done
   ok "Extensions: ${OUR_EXTENSIONS[*]}"
+  if [ -f "$SOURCE_DIR/extensions/$KARAOKE_EXTENSION" ] && { [ "$WANT_KARAOKE" = 1 ] || has_ext "$KARAOKE_EXTENSION"; }; then
+    cp "$SOURCE_DIR/extensions/$KARAOKE_EXTENSION" "$sdir/Extensions/$KARAOKE_EXTENSION"
+    add_ext "$KARAOKE_EXTENSION"
+    ok "Karaoke extension (local helper)"
+  fi
 
   if [ "$WANT_LYRICS" = 1 ]; then
     if ext_list | grep -qi 'spicy-lyrics' && ! has_ext spicy-lyrics.mjs; then
@@ -369,6 +380,9 @@ do_check() {
     for e in "${OUR_EXTENSIONS[@]}"; do check "Extension enabled: $e" 'has_ext "$e" && [ -f "$sdir/Extensions/$e" ]'; done
     check "Theme applied to Spotify" '[ -f "$xpui/extensions/theme.js" ] && grep -q "extensions/theme.js" "$xpui/index.html" && grep -q "gs-sidebar" "$xpui/extensions/theme.js"'
     check "Extensions applied to Spotify" 'grep -q "extensions/spotify-perf.js" "$xpui/index.html"'
+    if has_ext "$KARAOKE_EXTENSION"; then
+      check "Karaoke extension applied" '[ -f "$sdir/Extensions/$KARAOKE_EXTENSION" ] && [ -f "$xpui/extensions/$KARAOKE_EXTENSION" ] && grep -Fq "extensions/$KARAOKE_EXTENSION" "$xpui/index.html"'
+    fi
   fi
   if [ -f "$AGENT_PLIST" ]; then check "Update helper loaded" 'launchctl print "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1'; else note "Update helper: off"; fi
   if [ -n "${SPICETIFY:-}" ]; then note "Extensions: $(ext_list | tr '\n' ' ')"; fi
@@ -388,6 +402,7 @@ do_uninstall() {
     sdir="$(spice_dir)"
     [ -f "$STATE_DIR/blocked-updates" ] && { sp spotify-updates unblock >/dev/null 2>&1 || true; ok "Spotify updates unblocked"; }
     for e in "${OUR_EXTENSIONS[@]}"; do del_ext "$e"; rm -f "$sdir/Extensions/$e"; done
+    del_ext "$KARAOKE_EXTENSION"; rm -f "$sdir/Extensions/$KARAOKE_EXTENSION"
     rm -rf "$sdir/Themes/$THEME"
     if [ -f "$STATE_DIR/previous" ]; then
       prev_theme="$(sed -n 's/^theme=//p' "$STATE_DIR/previous")"; prev_scheme="$(sed -n 's/^scheme=//p' "$STATE_DIR/previous")"; prev_js="$(sed -n 's/^inject_theme_js=//p' "$STATE_DIR/previous")"
