@@ -7,6 +7,40 @@ on:
   workflow_dispatch:
 
 jobs:
+  # install.ps1 must parse in Windows PowerShell 5.1 and PowerShell 7 and stay ASCII (5.1 reads
+  # BOM-less files as ANSI). GitHub's Windows runners are elevated, and Spotify, Spicetify and the
+  # installer refuse to run as administrator, so real installs are tested by hand (AGENTS.md).
+  lint-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse, ASCII, PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          foreach ($exe in 'powershell.exe', 'pwsh.exe') {
+            & $exe -NoProfile -Command "`$e = `$null; [void][System.Management.Automation.Language.Parser]::ParseFile('install.ps1', [ref]`$null, [ref]`$e); `$e | ForEach-Object { `$_.ToString() }; exit `$e.Count"
+            if ($LASTEXITCODE -ne 0) { throw "install.ps1 does not parse in $exe" }
+          }
+          if (Select-String -Path install.ps1 -Pattern '[^\x00-\x7F]') { throw 'install.ps1 must be ASCII' }
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Force -Scope CurrentUser }
+          $found = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Warning, Error `
+            -ExcludeRule PSAvoidUsingWriteHost, PSUseShouldProcessForStateChangingFunctions, PSUseSingularNouns, PSAvoidUsingEmptyCatchBlock
+          $found | Format-Table -AutoSize -Wrap
+          if ($found) { throw 'PSScriptAnalyzer found problems' }
+      - name: Options and refusal to run elevated
+        shell: pwsh
+        run: |
+          foreach ($exe in 'powershell.exe', 'pwsh.exe') {
+            $v = & $exe -NoProfile -ExecutionPolicy Bypass -File install.ps1 --version
+            if ("$v".Trim() -notmatch '^\d+\.\d+\.\d+$') { throw "$exe --version printed '$v'" }
+            & $exe -NoProfile -ExecutionPolicy Bypass -File install.ps1 --bogus
+            if ($LASTEXITCODE -ne 2) { throw "$exe --bogus should exit 2" }
+            & $exe -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Yes
+            if ($LASTEXITCODE -ne 1) { throw "$exe should refuse to install as administrator" }
+          }
+          exit 0   # the refusal above left $LASTEXITCODE at 1, which would fail the step
+      - run: node --check theme/theme.js
+
   lint:
     runs-on: macos-latest
     steps:

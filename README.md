@@ -1,18 +1,26 @@
 # Spotify Cupertino
 
-Make the Spotify app on your Mac look and feel like a native Mac app, and use less CPU. It runs on top of the official Spotify app, so it works with free and Premium accounts.
+Make the Spotify app look and feel like a native Mac app, and use less CPU. Works on macOS and Windows. It runs on top of the official Spotify app, so it works with free and Premium accounts.
 
 ![Spotify Cupertino](docs/album.png)
 
 ## Install
 
-Paste this into Terminal:
+**Mac:** paste this into Terminal:
 
 ```sh
 curl -fsSL https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.sh | bash
 ```
 
-It checks your Mac and does whatever is missing: installs Spotify if you don't have it, installs [Spicetify](https://spicetify.app) (the tool that lets Spotify load themes) if you don't have it, then applies the theme. If you already use Spicetify, your other extensions stay. Spotify opens in the background when it's done.
+**Windows:** paste this into PowerShell (a normal window, not "Run as administrator"):
+
+```powershell
+irm https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.ps1 | iex
+```
+
+It checks your computer and does whatever is missing: installs Spotify if you don't have it, installs [Spicetify](https://spicetify.app) (the tool that lets Spotify load themes) if you don't have it, then applies the theme. If you already use Spicetify, your other extensions stay. Spotify opens in the background (minimized on Windows) when it's done.
+
+On Windows, Spicetify needs Spotify from [spotify.com](https://www.spotify.com/download/windows/), not the Microsoft Store. If you have the Store version, the installer offers to replace it.
 
 ### Using an AI agent?
 
@@ -20,11 +28,15 @@ Give your agent this:
 
 > Install Spotify Cupertino on this Mac by running `curl -fsSL https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.sh | bash -s -- --yes`, then verify with `curl -fsSL https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.sh | bash -s -- --check` and tell me the result. Ask me before adding `--with-spicy-lyrics`, `--with-marketplace` or `--with-adblock`.
 
+On Windows:
+
+> Install Spotify Cupertino on this PC by running `& ([scriptblock]::Create((irm https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.ps1))) --yes` in PowerShell (not as administrator), then verify with `& ([scriptblock]::Create((irm https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.ps1))) --check` and tell me the result. Ask me before adding `--with-spicy-lyrics`, `--with-marketplace` or `--with-adblock`.
+
 ## What you get
 
 - **A collapsible Mac-style sidebar.** Search, Home, Browse, Liked Songs and What's New are in the sidebar. The content toolbar holds the sidebar toggle, history, Friend Activity, profile and Settings. Now Playing and Spotify Connect temporarily collapse the sidebar to make room.
-- **Mac typography.** Real SF Pro at Apple's sizes, with bold titles instead of Spotify's extra-heavy ones.
-- **Liquid Glass window buttons** on macOS 26 and later, placed 20 pt from the top and left like other Mac apps.
+- **Mac typography.** Real SF Pro at Apple's sizes (your system font on Windows), with bold titles instead of Spotify's extra-heavy ones.
+- **Liquid Glass window buttons** on macOS 26 and later, placed 20 pt from the top and left like other Mac apps. On Windows, minimize, maximize and close stay at the top right, with the toolbar beside them.
 - **Your playlists on Home** as a grid, instead of a long sidebar list.
 - **Search suggestions** as you type.
 - **Lighter.** No animated backgrounds, no looping Canvas videos, and no autoplaying video previews on Home. [spotify-perf](https://github.com/alextyhwang/spotify-perf) stops the player bar from redrawing the whole app every second.
@@ -40,7 +52,7 @@ Give your agent this:
 
 ## Options
 
-Add options after `bash -s --`, for example `... | bash -s -- --with-spicy-lyrics`.
+On a Mac, add options after `bash -s --`, for example `... | bash -s -- --with-spicy-lyrics`. On Windows, use the scriptblock form, for example `& ([scriptblock]::Create((irm https://github.com/alextyhwang/spotify-cupertino/releases/latest/download/install.ps1))) --with-spicy-lyrics`. The Windows installer also accepts PowerShell-style names such as `-Yes` and `-WithSpicyLyrics`.
 
 | Option | What it does |
 |---|---|
@@ -57,13 +69,13 @@ Run without `--yes` in a terminal and it will ask about the extras.
 
 ## Updates
 
-Spotify updates replace its files, which removes any Spicetify theme. The installer adds a small launch agent that watches for a new Spotify version and re-applies the theme automatically; restart Spotify afterwards to see it. To stay on one version instead, use `--block-updates`.
+Spotify updates replace its files, which removes any Spicetify theme. The installer adds a small helper that notices a new Spotify version and re-applies the theme automatically; restart Spotify afterwards to see it. On a Mac it's a launch agent that runs when Spotify changes. On Windows it's a scheduled task that checks at sign-in and every 30 minutes, without opening a window. To stay on one version instead, use `--block-updates` (Spicetify can't always block updates on Windows; the installer says so if it couldn't).
 
 The layout was tuned on Spotify 1.2.71. On newer versions the theme still applies, but a few spacing details may differ until the next release.
 
 ## Manual install
 
-Download `spotify-cupertino.zip` from the [latest release](https://github.com/alextyhwang/spotify-cupertino/releases/latest), unzip it, and run `bash install.sh` inside the folder. To install by hand with Spicetify, copy `theme/` to `~/.config/spicetify/Themes/SpotifyCupertino`, copy `extensions/*.js` to `~/.config/spicetify/Extensions`, then run:
+Download `spotify-cupertino.zip` from the [latest release](https://github.com/alextyhwang/spotify-cupertino/releases/latest), unzip it, and run `bash install.sh` inside the folder (Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`). To install by hand with Spicetify, copy `theme/` to `Themes/SpotifyCupertino` and `extensions/*.js` to `Extensions` in Spicetify's folder (`~/.config/spicetify` on a Mac, `%APPDATA%\spicetify` on Windows), then run:
 
 ```sh
 spicetify config current_theme SpotifyCupertino color_scheme Glass inject_theme_js 1 extensions spotify-perf.js extensions disable-canvas.js

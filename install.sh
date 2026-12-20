@@ -7,7 +7,7 @@
 # Run with --help for options. Safe to run again: it only changes what is out of date.
 set -euo pipefail
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 REPO="alextyhwang/spotify-cupertino"
 TESTED_SPOTIFY="1.2.71"          # the Spotify version this release was tuned on
 THEME="SpotifyCupertino"
@@ -183,7 +183,7 @@ spice_cfg() { sp -c 2>/dev/null; }
 spice_dir() { dirname "$(spice_cfg)"; }
 cfg_get() { sed -n "s/^$1[[:space:]]*=[[:space:]]*//p" "$(spice_cfg)" 2>/dev/null | head -1; }
 ext_list() { cfg_get extensions | tr '|' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' || true; }
-has_ext() { ext_list | grep -qx "$1"; }
+has_ext() { ext_list | grep -x "$1" >/dev/null; }
 add_ext() { has_ext "$1" || sp config extensions "$1" >/dev/null; }
 del_ext() { if has_ext "$1"; then sp config extensions "$1-" >/dev/null; fi; }
 
@@ -205,7 +205,7 @@ fetch_sources() {
 
 # ── Install ──────────────────────────────────────────────────────────────────
 do_install() {
-  [ "$(uname -s)" = "Darwin" ] || die "Spotify Cupertino is for macOS."
+  [ "$(uname -s)" = "Darwin" ] || die "This installer is for macOS. On Windows, use install.ps1 (see the README)."
   printf '%sSpotify Cupertino %s%s\n' "$B" "$VERSION" "$N"
 
   SPOTIFY_APP="$(find_spotify || true)"
@@ -252,7 +252,7 @@ do_install() {
   ok "Extensions: ${OUR_EXTENSIONS[*]}"
 
   if [ "$WANT_LYRICS" = 1 ]; then
-    if ext_list | grep -qi 'spicy-lyrics' && ! has_ext spicy-lyrics.mjs; then
+    if ext_list | grep -i 'spicy-lyrics' >/dev/null && ! has_ext spicy-lyrics.mjs; then
       ok "Spicy Lyrics: already installed ($(ext_list | grep -i spicy-lyrics | head -1)), leaving it as is"
     else
       curl -fsSL -o "$sdir/Extensions/spicy-lyrics.mjs" "$SPICY_LYRICS_URL" || die "Couldn't download Spicy Lyrics."
@@ -272,7 +272,7 @@ do_install() {
       rm -rf "$sdir/CustomApps/marketplace"; mv "$tmp/marketplace-dist" "$sdir/CustomApps/marketplace"; rm -rf "$tmp"
       ok "Marketplace (spicetify/marketplace)"
     fi
-    cfg_get custom_apps | tr '|' '\n' | sed 's/^ *//;s/ *$//' | grep -qx marketplace || sp config custom_apps marketplace >/dev/null
+    cfg_get custom_apps | tr '|' '\n' | sed 's/^ *//;s/ *$//' | grep -x marketplace >/dev/null || sp config custom_apps marketplace >/dev/null
   fi
 
   # Liquid Glass window buttons: Spotify is built with an older macOS SDK, which keeps the old
@@ -303,7 +303,7 @@ do_install() {
 apply_mod() {
   local out
   if out="$(sp backup apply -n 2>&1)"; then return 0; fi
-  if echo "$out" | grep -qiE "already|available backup|backup.*exist"; then
+  if grep -qiE "already|available backup|backup.*exist" <<< "$out"; then
     sp apply -n >/dev/null 2>&1 && return 0
   fi
   sp restore backup apply -n >/dev/null 2>&1 && return 0

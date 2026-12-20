@@ -1,7 +1,8 @@
 name: Release
 
-# Push a tag like v1.0.0 (matching VERSION in install.sh) to publish a release with
-# install.sh and spotify-cupertino.zip attached, then smoke-test the one-line install.
+# Push a tag like v1.0.0 (matching VERSION in install.sh and install.ps1) to publish a release
+# with install.sh, install.ps1 and spotify-cupertino.zip attached, then smoke-test the one-line
+# installs.
 on:
   push:
     tags: ['v*']
@@ -14,21 +15,23 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Version matches tag
+      - name: Versions match tag
         run: |
           v="$(sed -n 's/^VERSION="\(.*\)"/\1/p' install.sh)"
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "install.sh VERSION $v does not match tag ${GITHUB_REF_NAME}"; exit 1; }
+          w="$(sed -n "s/^  \$VERSION = '\(.*\)'/\1/p" install.ps1)"
+          [ "v$w" = "${GITHUB_REF_NAME}" ] || { echo "install.ps1 VERSION $w does not match tag ${GITHUB_REF_NAME}"; exit 1; }
       - name: Build zip
         run: |
           mkdir -p dist/spotify-cupertino
-          cp -R install.sh theme extensions README.md LICENSE dist/spotify-cupertino/
+          cp -R install.sh install.ps1 theme extensions README.md LICENSE dist/spotify-cupertino/
           (cd dist && zip -qr spotify-cupertino.zip spotify-cupertino)
-          cp install.sh dist/install.sh
+          cp install.sh install.ps1 dist/
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/install.sh dist/spotify-cupertino.zip \
+          gh release create "$GITHUB_REF_NAME" dist/install.sh dist/install.ps1 dist/spotify-cupertino.zip \
             --title "Spotify Cupertino ${GITHUB_REF_NAME}" --generate-notes --verify-tag
 
   smoke-test:
@@ -40,3 +43,24 @@ jobs:
         run: curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/install.sh" | bash -s -- --yes --no-launch
       - name: Check
         run: curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/install.sh" | bash -s -- --check
+
+  # GitHub's Windows runners are elevated, and Spotify, Spicetify and this installer refuse to run
+  # as administrator, so this only proves the published install.ps1 downloads and runs through
+  # both one-liner forms, in both PowerShells. Real installs are tested by hand (AGENTS.md).
+  smoke-test-windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: One-liners run (Windows PowerShell 5.1 and PowerShell 7)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/install.ps1"
+          $want = "$env:GITHUB_REF_NAME".TrimStart('v')
+          foreach ($exe in 'powershell.exe', 'pwsh.exe') {
+            $out = & $exe -NoProfile -Command "& ([scriptblock]::Create((irm '$url'))) --version"
+            if ("$out".Trim() -ne $want) { throw "$exe printed '$out', expected $want" }
+            & $exe -NoProfile -Command "irm '$url' | iex; if (`$LASTEXITCODE -eq 1) { exit 0 } else { exit 2 }"
+            if ($LASTEXITCODE -ne 0) { throw "${exe}: the elevated install should stop with exit code 1 and keep the session" }
+          }
+          exit 0
