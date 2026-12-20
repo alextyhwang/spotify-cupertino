@@ -39,6 +39,13 @@
   // and centres them vertically in a "title bar" height the UI reports, in points. Report
   // 20 + 7 + 7 + 20 = 54 pt so the 14 pt buttons sit 20 pt from the top too, at any zoom.
   // CSS needs that height in CSS px (pt ÷ zoom) to line up back/forward and the search box.
+  // On Windows, Spotify's native side draws its "..." menu at the left of this same strip and the
+  // minimize/maximize/close buttons at the right, one title bar tall and 135 pt wide (Spotify's
+  // own .main-globalNav-contentRightSpacer), over a translucent dark backing. The strip height is
+  // kept so the layout matches macOS; the trailing toolbar moves left of the buttons.
+  const isWindows = root.classList.contains("spotify__os--is-windows") || /Windows/.test(navigator.userAgent);
+  root.classList.toggle("gs-windows", isWindows);
+  const CAPTION_BUTTONS_PT = 135;
   const INSET = 20, BUTTON = 14, TITLEBAR_PT = 2 * INSET + BUTTON;
   const C = S.Platform.ControlMessageAPI;
   if (C?.setTitlebarHeight && !C.__gsTitlebar) {
@@ -47,9 +54,9 @@
     C.__gsTitlebar = true;
     send(TITLEBAR_PT); // the startup call ran before this theme loaded
   }
-  // The window's corner radius (16 pt, measured) in CSS px, so inner corners near the window's
-  // corners can be concentric: inner radius = window radius - inset.
-  const WINDOW_RADIUS_PT = 16;
+  // The window's corner radius in CSS px (16 pt on macOS, measured; 8 on Windows 11), so inner
+  // corners near the window's corners can be concentric: inner radius = window radius - inset.
+  const WINDOW_RADIUS_PT = isWindows ? 8 : 16;
   let layoutFrame = 0;
   const scheduleLayout = () => {
     if (layoutFrame) return;
@@ -309,7 +316,10 @@
       if (target.style.getPropertyValue(name) !== pixels) target.style.setProperty(name, pixels);
     };
     set("--gs-titlebar", (TITLEBAR_PT / zoom).toFixed(2));
-    set("--gs-window-controls-width", Math.ceil(94 / zoom));
+    // Room the window buttons need: macOS's sit at the left of the sidebar, Windows' at the right
+    // of the toolbar.
+    set("--gs-window-controls-width", isWindows ? 0 : Math.ceil(94 / zoom));
+    set("--gs-caption-w", isWindows ? Math.ceil(CAPTION_BUTTONS_PT / zoom) : 0);
     set("--gs-window-r", (WINDOW_RADIUS_PT / zoom).toFixed(2));
     if (main && playerBar) {
       set("--gs-main-left", main.left, playerBar);

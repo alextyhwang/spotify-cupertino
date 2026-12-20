@@ -157,8 +157,8 @@ body { min-width: 0 !important; min-height: 0 !important; }
 }
 /* Window dragging stays on the sidebar's empty top strip only. */
 .body-drag-top { width: var(--gs-side-w) !important; height: var(--gs-titlebar, 49px) !important; }
-/* Anything clickable must opt out of window dragging, or macOS treats the click as a drag
-   (and a double-click zooms the window). */
+/* Anything clickable must opt out of window dragging, or the system treats the click as a drag
+   (and a double-click zooms or maximizes the window). */
 #gs-sidebar button,
 .gs-sidebar-toggle,
 .gs-toolbar-settings,
@@ -255,6 +255,16 @@ body { min-width: 0 !important; min-height: 0 !important; }
 
 /* Account, Friend Activity and Settings share the trailing toolbar. */
 :root { --gs-toolbar-end: 16px; --gs-toolbar-button: 32px; --gs-toolbar-gap: 4px; }
+/* Windows: Spotify draws minimize, maximize and close at the top right, --gs-caption-w wide
+   (theme.js), so the trailing toolbar sits just left of them, like other Windows apps. */
+html.gs-windows { --gs-toolbar-end: calc(var(--gs-caption-w, 135px) + 8px); }
+/* Those buttons are native and take every click in their area, so the right panel (Now Playing,
+   Queue, Friend Activity) starts below the title bar, like the main view; otherwise its header
+   buttons sit underneath them. Pad the panel, not its container, so the resize handle stays put. */
+html.gs-windows .Root__right-sidebar > :not(.LayoutResizer__resize-bar) {
+  padding-top: var(--gs-titlebar, 49px) !important;
+  box-sizing: border-box !important;
+}
 .main-topBar-topbarContentRight {
   visibility: visible;
   position: fixed !important;

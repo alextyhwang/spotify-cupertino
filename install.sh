@@ -7,7 +7,7 @@
 # Run with --help for options. Safe to run again: it only changes what is out of date.
 set -euo pipefail
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 REPO="alextyhwang/spotify-cupertino"
 TESTED_SPOTIFY="1.2.71"          # the Spotify version this release was tuned on
 THEME="SpotifyCupertino"
@@ -205,7 +205,7 @@ fetch_sources() {
 
 # ── Install ──────────────────────────────────────────────────────────────────
 do_install() {
-  [ "$(uname -s)" = "Darwin" ] || die "Spotify Cupertino is for macOS."
+  [ "$(uname -s)" = "Darwin" ] || die "This installer is for macOS. On Windows, use install.ps1 (see the README)."
   printf '%sSpotify Cupertino %s%s\n' "$B" "$VERSION" "$N"
 
   SPOTIFY_APP="$(find_spotify || true)"
