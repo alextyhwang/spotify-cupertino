@@ -38,6 +38,7 @@ jobs:
             & $exe -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Yes
             if ($LASTEXITCODE -ne 1) { throw "$exe should refuse to install as administrator" }
           }
+          exit 0   # the refusal above left $LASTEXITCODE at 1, which would fail the step
       - run: node --check theme/theme.js
 
   lint:

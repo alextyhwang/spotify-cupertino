@@ -63,3 +63,4 @@ jobs:
             & $exe -NoProfile -Command "irm '$url' | iex; if (`$LASTEXITCODE -eq 1) { exit 0 } else { exit 2 }"
             if ($LASTEXITCODE -ne 0) { throw "${exe}: the elevated install should stop with exit code 1 and keep the session" }
           }
+          exit 0
